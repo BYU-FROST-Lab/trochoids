@@ -1,0 +1,117 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  cpp:
+    name: C++, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get GoogleTest
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then brew install googletest; else sudo apt-get update && sudo apt-get install -y libgtest-dev; fi
+      - name: Build
+        run: |
+          cmake -B build -DTROCHOIDS_BUILD_TESTS=ON -DTROCHOIDS_BUILD_BENCHMARKS=ON
+          cmake --build build -j4
+      - name: Test
+        run: cd build && ctest --output-on-failure -j4
+      - name: Run every benchmark once
+        run: ./build/paper_benchmarks --n 200 --known-n 2000 --repeats 1
+      - name: Install, and use it from another project
+        run: |
+          sudo cmake --install build
+          cmake -S examples/cpp -B build_example
+          cmake --build build_example
+          ./build_example/example
+
+  python:
+    name: Python ${{ matrix.python }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            python: "3.8"
+          - os: macos-latest
+            python: "3.15"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install . pytest
+      - run: pytest python
+
+  ros:
+    name: ROS ${{ matrix.distro }}
+    runs-on: ubuntu-latest
+    container: ros:${{ matrix.distro }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [noetic, jazzy]
+    defaults:
+      run:
+        shell: bash
+        working-directory: ws
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ws/src/trochoids
+      - name: Build the workspace
+        run: |
+          source /opt/ros/${{ matrix.distro }}/setup.bash
+          if [ "$ROS_VERSION" = 1 ]; then
+            apt-get update && apt-get install -y python3-catkin-tools
+            catkin build --no-status
+          else
+            colcon build
+          fi
+      - name: Use it from another project
+        run: |
+          if [ -d devel ]; then source devel/setup.bash; else source install/setup.bash; fi
+          cmake -S src/trochoids/examples/cpp -B build_example
+          cmake --build build_example
+          ./build_example/example
+      - name: Use it as a catkin component
+        if: matrix.distro == 'noetic'
+        run: |
+          source devel/setup.bash
+          mkdir component
+          cat > component/CMakeLists.txt <<'END'
+          cmake_minimum_required(VERSION 3.16)
+          project(component CXX)
+          find_package(catkin REQUIRED COMPONENTS trochoids)
+          include_directories(${catkin_INCLUDE_DIRS})
+          add_executable(component ../src/trochoids/examples/cpp/main.cpp)
+          target_link_libraries(component ${catkin_LIBRARIES})
+          END
+          cmake -S component -B build_component
+          cmake --build build_component
+          ./build_component/component
+
+  version:
+    name: The same version everywhere
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          version=$(sed -n 's/^project(trochoids VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          echo "CMakeLists.txt has $version"
+          grep "<version>$version</version>" package.xml
+          grep "^version = \"$version\"" pyproject.toml
+          grep "^## $version" CHANGELOG.md
+          grep "tags/v$version.tar.gz" README.md
