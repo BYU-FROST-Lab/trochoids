@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+
+/*
+ * Palette. The hero follows the lab's other project pages (dark ground,
+ * light-blue author links). The method and baseline colors follow the paper's
+ * figures: copper is this paper's method, slate is earlier work.
+ */
+@theme {
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-display: 'Google Sans', 'Noto Sans Variable', system-ui, sans-serif;
+  --font-sans: 'Noto Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-ink: #17202b;
+  --color-ink-2: #465163;
+  --color-ink-3: #687284;
+  --color-line: #e2e6ec;
+  --color-page: #ffffff;
+  --color-tint: #f4f6f9;
+  --color-accent: #0f6fb3;
+
+  --color-abyss: #0b151b;
+  --color-glow: #8fd5ff;
+  --color-venue: #ffa500;
+
+  --color-copper: #c66d31;
+  /* Copper dark enough for small text on white. */
+  --color-copper-ink: #a5551f;
+  --color-slate: #4f6b78;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  /* The slanted R of the turn radius leans into what follows it. */
+  i {
+    margin-right: 0.08em;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@layer components {
+  /* The hero picture is dark already, so this only settles it toward the bottom. */
+  .hero-overlay {
+    background: linear-gradient(180deg, rgb(4 11 18 / 0) 0%, rgb(4 11 18 / 0.35) 100%);
+  }
+
+  /* Running text inside sections. */
+  .prose-body {
+    font-size: 1.0625rem;
+    line-height: 1.7;
+    color: var(--color-ink-2);
+    & p + p {
+      margin-top: 1em;
+    }
+    & strong {
+      color: var(--color-ink);
+      font-weight: 600;
+    }
+    & em {
+      color: var(--color-ink);
+    }
+  }
+}
+
+@utility link {
+  color: var(--color-accent);
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}

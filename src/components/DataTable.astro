@@ -1,0 +1,76 @@
+---
+interface Props {
+  /** Bold lead-in to the caption, e.g. "Table I." */
+  label: string;
+  /** What the table holds, for screen readers. */
+  summary: string;
+  /** A row of headings over groups of columns. Empty labels are left blank. */
+  groups?: { label: string; span: number }[];
+  /** Column headings; the first is over the row headings. Trusted markup. */
+  columns: string[];
+  rows: { head: string; cells: string[]; ours?: boolean; total?: boolean }[];
+  /** The column that holds this paper's method, counted from 0 after the row headings. */
+  oursColumn?: number;
+}
+
+// This paper's method is marked in copper, as in the figures.
+const { label, summary, groups, columns, rows, oursColumn } = Astro.props;
+const ours = 'bg-[color-mix(in_srgb,var(--color-copper)_9%,white)] font-semibold text-ink';
+---
+
+<figure>
+  <div class="overflow-x-auto rounded-xl border border-line bg-white">
+    <table class="w-full text-left text-[0.8rem] sm:text-[0.85rem] tabular-nums">
+      <caption class="sr-only">{summary}</caption>
+      <thead class="font-display text-ink-2">
+        {
+          groups && (
+            <tr>
+              {groups.map((g) =>
+                g.label ? (
+                  <th scope="colgroup" colspan={g.span} class="px-2 pt-2.5 text-center font-medium whitespace-nowrap" set:html={g.label} />
+                ) : (
+                  <td colspan={g.span} />
+                ),
+              )}
+            </tr>
+          )
+        }
+        <tr class="border-b border-line">
+          {
+            columns.map((c, i) => (
+              <th
+                scope="col"
+                class:list={['px-1.5 py-2 align-bottom sm:px-2 font-medium whitespace-nowrap', i === 0 ? 'pl-3 sm:pl-4' : 'text-right', i === columns.length - 1 && 'pr-3 sm:pr-4']}
+                set:html={c}
+              />
+            ))
+          }
+        </tr>
+      </thead>
+      <tbody>
+        {
+          rows.map((r) => (
+            <tr class:list={['border-line/70', r.total ? 'border-t border-line' : 'border-t first:border-t-0', r.ours && ours]}>
+              <th scope="row" class:list={['py-2 pr-2 pl-3 whitespace-nowrap sm:pl-4', r.ours || r.total ? 'font-semibold text-ink' : 'font-normal text-ink-2']} set:html={r.head} />
+              {r.cells.map((cell, i) => (
+                <td
+                  class:list={[
+                    'px-1.5 py-2 text-right sm:px-2 whitespace-nowrap',
+                    i === r.cells.length - 1 && 'pr-3 sm:pr-4',
+                    i === oursColumn ? ours : r.ours ? '' : r.total ? 'font-semibold text-ink' : 'text-ink-2',
+                  ]}
+                  set:html={cell}
+                />
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <figcaption class="mt-3 text-[0.925rem] leading-relaxed text-ink-3">
+    <span class="font-semibold text-ink-2">{label} </span>
+    <slot />
+  </figcaption>
+</figure>

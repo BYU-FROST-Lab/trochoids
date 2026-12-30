@@ -1,0 +1,218 @@
+---
+/**
+ * The waypoint mission of Fig. 5. The page shows it flown, and Play runs the search for the first leg
+ * and both flights in the browser.
+ */
+import { mission } from '../data/tables';
+import { aircraft } from '../lib/geometry';
+import { route, waypoints, zones } from '../lib/mission';
+import { dubins, line, map, thin, toMap, trochoids } from '../lib/mission-map';
+import Icon from './Icon.astro';
+
+const steps = route(waypoints[0], waypoints[1]);
+let step = steps.next();
+while (!step.done) step = steps.next();
+const trochoid = trochoids(step.value.flatMap((leg) => leg.points));
+
+const total = mission.rows.at(-1)!.cells;
+const bars = [
+  { name: 'dubins', label: 'Dubins paths', time: Number(total[4]) },
+  { name: 'trochoid', label: 'Trochoidal paths', time: Number(total[2]), ours: true },
+];
+const longest = Math.max(...bars.map((b) => b.time));
+const spots = waypoints.map((w) => {
+  const [x, y] = toMap([w.x, w.y]);
+  return { left: `${((100 * x) / map.width).toFixed(2)}%`, top: `${((100 * y) / map.height).toFixed(2)}%`, rotate: `${-w.heading}rad` };
+});
+---
+
+<div data-mission class="mission rounded-2xl border border-line bg-white p-3 shadow-sm sm:p-5">
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] lg:gap-7">
+    <div>
+      <div data-box class="relative overflow-hidden rounded-xl border border-line" style={`aspect-ratio: ${map.width} / ${map.height}`}>
+        <canvas class="absolute inset-0 size-full" aria-hidden="true"></canvas>
+        <svg
+          viewBox={`0 0 ${map.width} ${map.height}`}
+          class="absolute inset-0 size-full"
+          fill="none"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          role="img"
+          aria-label="Map of the mission. The trochoidal path runs from waypoint 0 to 5, between the keep-out zones and with tight turns. The Dubins path makes wide loops around it."
+        >
+          {
+            zones.map((z) => {
+              const [x, y] = toMap([z.x, z.y]);
+              return <circle cx={x} cy={y} r={z.r / 4} fill="#e3e3e0" stroke="#a9b0b0" vector-effect="non-scaling-stroke" />;
+            })
+          }
+          <g data-search class="search" stroke="#c66d31"></g>
+          <path data-plan="dubins" stroke="#4f6b78" stroke-width="1.5" stroke-opacity="0.3" />
+          <path data-plan="trochoid" stroke="#c66d31" stroke-width="2" stroke-opacity="0.4" />
+          <path data-path="dubins" stroke="#4f6b78" stroke-width="2.25" d={line(dubins)} />
+          <path data-path="trochoid" stroke="#c66d31" stroke-width="3.5" d={line(thin(trochoid, 5))} />
+        </svg>
+        {
+          spots.map(({ left, top, rotate }, i) => (
+            <span class="spot" style={{ left, top }} aria-hidden="true">
+              <i style={{ rotate }} />
+              <b>{i}</b>
+            </span>
+          ))
+        }
+        {
+          bars.map((b) => (
+            <svg data-aircraft={b.name} viewBox="-18 -18 36 36" class="aircraft" aria-hidden="true">
+              <path d={aircraft} fill={b.ours ? '#c66d31' : '#4f6b78'} stroke="#fff" stroke-width="2" />
+            </svg>
+          ))
+        }
+      </div>
+      <ul class="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 px-1 font-display text-[0.82rem] text-ink-3">
+        <li class="flex items-center gap-2"><span class="size-3.5 rounded-full border border-[#a9b0b0] bg-[#e3e3e0]"></span>keep-out zone</li>
+        <li class="flex items-center gap-2"><span class="streak"></span>wind, darker where it is stronger</li>
+      </ul>
+    </div>
+
+    <div class="flex flex-col justify-center gap-5 px-1 lg:px-0">
+      <dl class="space-y-4">
+        {
+          bars.map((b) => (
+            <div>
+              <div class="flex items-baseline justify-between gap-3 font-display">
+                <dt class:list={['text-[0.95rem]', b.ours ? 'font-semibold text-copper-ink' : 'font-medium text-slate']}>{b.label}</dt>
+                <dd class="text-ink-2 tabular-nums">
+                  <span data-time={b.name} class="text-xl font-medium text-ink">
+                    {Math.round(b.time)}
+                  </span>{' '}
+                  s
+                </dd>
+              </div>
+              <div class="mt-1.5" style={`width: ${((100 * b.time) / longest).toFixed(1)}%`}>
+                <span data-bar={b.name} data-seconds={b.time} class:list={['bar', b.ours ? 'bg-copper' : 'bg-slate']} />
+              </div>
+            </div>
+          ))
+        }
+      </dl>
+      <p class="saving font-display text-lg text-ink">
+        <span class="font-semibold text-copper-ink">{Math.round(Number.parseFloat(total[5]))}% less</span> flight time
+      </p>
+      <div>
+        <button
+          type="button"
+          data-play
+          class="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 font-display text-sm font-medium text-white transition-opacity hover:opacity-90"
+        >
+          <span data-icon="play"><Icon name="play" class="size-4" /></span>
+          <span data-icon="replay" hidden><Icon name="replay" class="size-4" /></span>
+          <span data-label>Play</span>
+        </button>
+        <p data-status aria-live="off" class="mt-3 min-h-[1.5em] text-sm leading-normal text-ink-3 tabular-nums lg:min-h-[3em]"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  svg path {
+    vector-effect: non-scaling-stroke;
+  }
+  .aircraft {
+    position: absolute;
+    top: -16px;
+    left: -16px;
+    width: 32px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .aircraft path {
+    vector-effect: none;
+  }
+  .mission[data-phase='flight'] .aircraft {
+    opacity: 1;
+  }
+
+  /* Each waypoint has its number and an arrow along its heading. */
+  .spot {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+  .spot b {
+    position: absolute;
+    translate: -50% -50%;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 2px solid #273d47;
+    border-radius: 50%;
+    background: #fff;
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    color: #273d47;
+  }
+  .spot i {
+    position: absolute;
+    top: -1.25px;
+    width: 19px;
+    height: 2.5px;
+    background: #273d47;
+    transform-origin: 0 50%;
+  }
+  .spot i::after {
+    content: '';
+    position: absolute;
+    top: -3.75px;
+    left: 17px;
+    border: 5px solid transparent;
+    border-right-width: 0;
+    border-left: 9px solid #273d47;
+  }
+
+  .search {
+    transition: opacity 1s;
+  }
+  .search :global(path) {
+    vector-effect: non-scaling-stroke;
+    opacity: 0.25;
+    animation: fade 1.2s forwards;
+  }
+  .mission:not([data-phase='search']) .search {
+    opacity: 0;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0.6;
+    }
+  }
+
+  .streak {
+    width: 1.6rem;
+    height: 3px;
+    background: linear-gradient(90deg, rgb(104 127 138 / 0), #687f8a);
+    clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  }
+  .bar {
+    display: block;
+    height: 12px;
+    width: calc(100% * var(--now, 1));
+    border-radius: 0 4px 4px 0;
+  }
+  .saving {
+    transition: opacity 0.4s;
+  }
+  .mission[data-phase='search'] .saving,
+  .mission[data-phase='flight'] .saving {
+    opacity: 0;
+  }
+</style>
+
+<script>
+  import { missionMap } from '../lib/mission-map';
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-mission]')) missionMap(root);
+</script>

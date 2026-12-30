@@ -1,0 +1,254 @@
+---
+import fig1 from '../assets/figures/fig1-trajectory-types.svg';
+import fig6a from '../assets/figures/fig6a-flight-photo.svg';
+import fig6b from '../assets/figures/fig6b-flight-paths.svg';
+import CodeBlock from '../components/CodeBlock.astro';
+import DataTable from '../components/DataTable.astro';
+import Disclosure from '../components/Disclosure.astro';
+import Figure from '../components/Figure.astro';
+import FigurePanels from '../components/FigurePanels.astro';
+import Footer from '../components/Footer.astro';
+import Hero from '../components/Hero.astro';
+import MissionMap from '../components/MissionMap.astro';
+import PathExplorer from '../components/PathExplorer.astro';
+import Section from '../components/Section.astro';
+import SectionNav from '../components/SectionNav.astro';
+import StatTile from '../components/StatTile.astro';
+import Tabs from '../components/Tabs.astro';
+import TimingChart from '../components/TimingChart.astro';
+import VideoEmbed from '../components/VideoEmbed.astro';
+import { links, repoUrl, youtubeId } from '../config';
+import { cppInstall, cppUse, pythonExample, pythonInstall, rosInstall } from '../data/code';
+import { flight, mission, timing } from '../data/tables';
+import Base from '../layouts/Base.astro';
+import { bibtex } from '../lib/bibtex';
+
+/** Where the flight test starts in the video, in seconds: 3:35. */
+const flightStart = 215;
+---
+
+<Base>
+  <Hero next="video" />
+  <SectionNav
+    after="top"
+    items={[
+      { id: 'video', label: 'Video' },
+      { id: 'problem', label: 'Problem' },
+      { id: 'abstract', label: 'Abstract' },
+      { id: 'method', label: 'Method' },
+      { id: 'results', label: 'Results' },
+      { id: 'mission', label: 'Waypoint mission' },
+      { id: 'flight', label: 'Flight test' },
+      { id: 'install', label: 'Install' },
+      { id: 'bibtex', label: 'BibTeX' },
+    ]}
+  />
+
+  <Section id="video" tint>
+    <div class="mx-auto max-w-4xl">
+      <VideoEmbed id={youtubeId} title="Video of the paper" />
+    </div>
+  </Section>
+
+  <Section id="problem" title="The problem">
+    <div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-10">
+      <div class="prose-body">
+        <p>
+          An aircraft flies at a constant airspeed and cannot turn tighter than a minimum radius. What is its fastest path from
+          a start to a goal, with a given heading at both ends?
+        </p>
+        <p>
+          Without wind, the answer is a Dubins path: left turns (L), right turns (R), and straight segments (S). In steady wind,
+          the turns become trochoids over the ground. There are six types, such as RSR: a right turn, a straight segment, and a
+          right turn.
+        </p>
+        <p>
+          Four of the six types need numerical root finding, which takes time. Our solver first rules out types that cannot be
+          the fastest, and then solves only the rest.
+        </p>
+      </div>
+      <Figure
+        src={fig1}
+        alt="Six candidate paths between a start and a goal in wind that blows to the right. Below them, a strip counts the trajectory types: six at first, two after the tighter long-path test and classification, and one, RSR, after the linear switching inequalities."
+        label="Fig. 1."
+      >
+        The six types in one example. Two steps rule out five of them, and only{' '}
+        <span class="font-medium text-copper-ink">RSR (orange)</span>, the fastest, is solved.
+      </Figure>
+    </div>
+  </Section>
+
+  <Section id="abstract" title="Abstract" width="prose" tint>
+    <div class="prose-body text-justify hyphens-auto">
+      <p>
+        Time-optimal paths for a bounded-curvature UAV in steady wind are trochoidal, built from straight and maximum-rate turn
+        segments. Exhaustive search, which solves all six candidate trochoidal trajectory types, is computationally expensive.
+        Classification uses the start and goal headings to rule out candidate types before any is solved. In wind, however, the
+        goal moves relative to the air, and classification has been applied only beyond a conservative distance of four turn
+        radii. We show that four Dubins switching conditions can be written as linear inequalities in the goal’s position along
+        its path. These linear switching inequalities prune Bang-Straight-Bang types over a whole interval of goal positions
+        and never remove the minimum-time type. We also introduce a tighter long-path test that is checked along the goal’s
+        path and extends classification below four turn radii. Our benchmarks cover all six trajectory types and use a fast
+        scalar solver for the two Bang-Bang-Bang types. For start–goal distances beyond eight turn radii, the proposed method
+        reduces mean computation time by <strong>62% relative to exhaustive search</strong> and <strong
+          >37% relative to classification alone</strong
+        >, with no change in computed arrival times. We release an open-source C++ implementation with Python bindings and ROS
+        packaging, test it in flight experiments, and demonstrate its use in a global planner over a non-uniform wind field.
+      </p>
+    </div>
+  </Section>
+
+  <Section
+    id="method"
+    title="Method"
+    lead="Rule out types before solving them, without changing the arrival time. Try it with your own start, goal, and wind."
+  >
+    <PathExplorer />
+    <p class="mx-auto mt-3 max-w-2xl text-center text-sm text-balance text-ink-3">
+      The solver runs in your browser. The airspeed is 20&nbsp;m/s, and one square is one turn radius, 70&nbsp;m.
+    </p>
+  </Section>
+
+  <Section
+    id="results"
+    title="Results"
+    lead="We timed the solver on 12,000 random tests."
+    tint
+  >
+    <div class="grid gap-4 sm:grid-cols-3">
+      <StatTile value="62%" label="less mean computation time than exhaustive search, beyond eight turn radii (8<i>R</i>)" />
+      <StatTile value="37%" label="less mean computation time than classification alone, beyond 8<i>R</i>" />
+      <StatTile value="0" label="arrival times changed, in these tests and in a million more" />
+    </div>
+    <div class="mt-4">
+      <TimingChart />
+    </div>
+    <Disclosure summary="Table I: all of the times" class="mt-4">
+      <DataTable
+        label="Table I."
+        summary="Mean computation time per test for five configurations at four ranges of start–goal distance, and the number of root solves at the longest range."
+        {...timing}
+      >
+        Mean computation time per test, by the distance <i>d</i> from start to goal, and root solves per test beyond 8<i>R</i>. Measured on an
+        Intel Core Ultra 9 285.
+      </DataTable>
+    </Disclosure>
+  </Section>
+
+  <Section
+    id="mission"
+    title="Waypoint mission"
+    lead="In a simulated mission through six waypoints, trochoidal paths take 51% less flight time than Dubins paths."
+  >
+    <MissionMap />
+    <p class="mx-auto mt-3 max-w-2xl text-center text-sm text-balance text-ink-3">
+      The direct path from waypoint 0 to 1 is blocked, so an A* search routes this leg. Play runs the search in your browser. The turns of a
+      Dubins path are circles over the ground. To hold them in this wind, the aircraft has to turn wider.
+    </p>
+    <Disclosure summary="Table II: flight time per leg" class="mt-6">
+      <DataTable
+        label="Table II."
+        summary="Flight time of each leg of the mission for the trochoidal path, the trochoidal path without BBB types, and the Dubins path."
+        oursColumn={2}
+        {...mission}
+      >
+        Flight time per leg, and the saving of the trochoidal path relative to Dubins. Len/<i>R</i> is the straight-line length of the leg in
+        turn radii, and the wind speed is taken at its midpoint. BBB are the two types with three turns, RLR and LRL. Without them, the last
+        leg takes 109.1&nbsp;s instead of 65.8&nbsp;s.
+      </DataTable>
+    </Disclosure>
+  </Section>
+
+  <Section id="flight" title="Flight test" lead="A small quadrotor tracks both kinds of paths about equally well." tint>
+    <FigurePanels
+      panels={[
+        {
+          src: fig6a,
+          photo: true,
+          alt: 'Three box fans on a cart blow toward the camera. The planned trochoidal and Dubins paths are drawn from the start at the left to the small quadrotor at the right. An inset shows the quadrotor from above.',
+        },
+        {
+          src: fig6b,
+          alt: 'Top view of the two planned paths and the three flights along each. The flights stay close to the planned paths.',
+        },
+      ]}
+      label="Fig. 6."
+    >
+      The photo shows the planned paths at flight height, with the Crazyflie at the goal. The fans blow toward the camera. The plot shows
+      the paths from above, planned (dashed) and flown (solid).
+    </FigurePanels>
+
+    <div class="mt-10 grid grid-cols-1 items-start gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+      <div class="prose-body">
+        <p>
+          Fans blow wind across a motion-capture cage, and a Crazyflie 2.1+ flies in place of a bounded-curvature aircraft. The trochoidal
+          path is planned with a nominal wind of 1.5&nbsp;m/s, and the Dubins path without wind. The wind was not measured during the flights.
+        </p>
+        <p>
+          Each path was converted to a polynomial trajectory and flown three times. In this test, the trochoidal trajectory turned 74% less in
+          total. The flights were far slower than planned, so this test is about tracking.
+        </p>
+        <p>
+          <a href={`${links.video}?t=${flightStart}`} data-video-seek={flightStart} class="link">Watch the flights in the video (3:35)</a>
+        </p>
+      </div>
+      <DataTable
+        label="Table III."
+        summary="Total turning, cross-track error, and direction error of the flights along the Dubins path and the trochoidal path."
+        oursColumn={1}
+        {...flight}
+      >
+        Flight-test results, mean ± standard deviation over three trials.
+      </DataTable>
+    </div>
+  </Section>
+
+  <Section
+    id="install"
+    title="Install"
+    lead="The solver is open source. It needs only a C++17 compiler and CMake 3.16 or later. It is not tested on Windows."
+    width="prose"
+  >
+    <Tabs
+      label="Ways to install"
+      tabs={[
+        { id: 'cpp', label: 'C++' },
+        { id: 'python', label: 'Python' },
+        { id: 'ros', label: 'ROS 1 and ROS 2' },
+      ]}
+    >
+      <div role="tabpanel" id="panel-cpp" aria-labelledby="tab-cpp" class="space-y-3">
+        <CodeBlock code={cppInstall} lang="bash" />
+        <p class="pt-2 text-ink-2">Then, in your own <code class="text-[0.9em]">CMakeLists.txt</code>:</p>
+        <CodeBlock code={cppUse} lang="cmake" />
+      </div>
+      <div role="tabpanel" id="panel-python" aria-labelledby="tab-python" class="space-y-3" hidden>
+        <CodeBlock code={pythonInstall} lang="bash" />
+        <p class="pt-2 text-ink-2">It needs Python 3.8 or later, and a C++ compiler to build it.</p>
+      </div>
+      <div role="tabpanel" id="panel-ros" aria-labelledby="tab-ros" class="space-y-3" hidden>
+        <p class="text-ink-2">In the <code class="text-[0.9em]">src</code> folder of your workspace:</p>
+        <CodeBlock code={rosInstall} lang="bash" />
+        <p class="pt-2 text-ink-2">
+          Then run <code class="text-[0.9em]">catkin build</code> (ROS 1) or <code class="text-[0.9em]">colcon build</code> (ROS 2) in the
+          workspace. This builds the C++ library. The <a href={`${repoUrl}#ros-1-and-ros-2`} class="link">README</a> shows how to use it in a
+          package, and how to install the Python module for ROS.
+        </p>
+      </div>
+    </Tabs>
+
+    <h3 class="mt-14 mb-5 text-center font-serif text-[1.9rem] text-ink">An example in Python</h3>
+    <CodeBlock code={pythonExample} lang="python" />
+    <p class="mt-5 text-ink-2">
+      Units are meters, seconds, and radians. The <a href={`${repoUrl}#readme`} class="link">README</a> has the same example in C++ and the
+      limits of the solver. The program behind the computation times is in{' '}
+      <a href={`${repoUrl}/tree/HEAD/benchmarks`} class="link">benchmarks</a>.
+    </p>
+  </Section>
+
+  <Section id="bibtex" title="BibTeX" width="prose" tint>
+    <CodeBlock code={bibtex()} lang="bibtex" class="bg-white!" />
+  </Section>
+
+  <Footer />
+</Base>

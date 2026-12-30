@@ -1,0 +1,54 @@
+---
+import type { ComponentProps } from 'astro/types';
+import { Code } from 'astro:components';
+import Icon from './Icon.astro';
+
+interface Props {
+  code: string;
+  lang: ComponentProps<typeof Code>['lang'];
+  class?: string;
+}
+
+// Colored at build time. The button copies the text as written here; on phones it sits above the code.
+const { code, lang, class: className = 'bg-tint!' } = Astro.props;
+---
+
+<div class="relative" data-code-block>
+  <Code
+    code={code}
+    lang={lang}
+    theme="github-light"
+    class={`overflow-x-auto rounded-xl border border-line p-4 pt-13 font-mono text-[13px] leading-relaxed sm:p-5 sm:pr-24 ${className}`}
+  />
+  <button
+    type="button"
+    data-copy
+    class="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:text-ink"
+  >
+    <span data-icon="copy"><Icon name="copy" class="size-3.5" /></span>
+    <span data-icon="check" hidden><Icon name="check" class="size-3.5" /></span>
+    <span data-copy-label>Copy</span>
+  </button>
+</div>
+
+<script>
+  for (const block of document.querySelectorAll<HTMLElement>('[data-code-block]')) {
+    const button = block.querySelector<HTMLButtonElement>('[data-copy]');
+    const code = block.querySelector<HTMLElement>('pre code');
+    const label = block.querySelector<HTMLElement>('[data-copy-label]');
+    const icons = [...block.querySelectorAll<HTMLElement>('[data-icon]')];
+    const set = (copied: boolean, text: string) => {
+      if (label) label.textContent = text;
+      for (const icon of icons) icon.hidden = (icon.dataset.icon === 'check') !== copied;
+    };
+    button?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code?.textContent ?? '');
+        set(true, 'Copied');
+      } catch {
+        set(false, 'Select and copy');
+      }
+      setTimeout(() => set(false, 'Copy'), 2000);
+    });
+  }
+</script>

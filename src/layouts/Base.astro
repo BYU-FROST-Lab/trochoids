@@ -1,0 +1,52 @@
+---
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/google-sans/400.css';
+import '@fontsource/google-sans/500.css';
+import '@fontsource/google-sans/700.css';
+import '@fontsource-variable/noto-sans/wght.css';
+import '../styles/global.css';
+import preview from '../assets/link-preview.jpg';
+import Analytics from '../components/Analytics.astro';
+import { authors, project } from '../config';
+
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+// Files in public/ are served under the site's base path.
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+// The picture in link previews: the video's dark thumbnail, cut to 1200x630.
+const ogImage = new URL(preview.src, Astro.site).href;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{project.title}</title>
+    <meta name="description" content={project.description} />
+    <meta name="author" content={authors.map((a) => a.name).join(', ')} />
+    <meta name="theme-color" content="#0b151b" />
+    <link rel="canonical" href={canonical} />
+    <!-- The FROST Lab site's favicons. In dark mode the SVG sets the mark on a white tile. -->
+    <link rel="icon" href={`${base}/favicon.ico`} sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+    <link rel="apple-touch-icon" href={`${base}/apple-touch-icon.png`} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={project.title} />
+    <meta property="og:description" content={project.description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content={String(preview.width)} />
+    <meta property="og:image:height" content={String(preview.height)} />
+    <meta property="og:image:alt" content="Time-optimal paths in wind. Six colored paths lead from a small aircraft to a target on a dark ground." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={project.title} />
+    <meta name="twitter:description" content={project.description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <Analytics />
+  </head>
+  <body class="bg-page font-sans text-ink">
+    <slot />
+  </body>
+</html>

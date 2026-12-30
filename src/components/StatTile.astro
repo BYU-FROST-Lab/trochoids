@@ -1,0 +1,14 @@
+---
+interface Props {
+  value: string;
+  /** May have HTML in it. */
+  label: string;
+}
+
+const { value, label } = Astro.props;
+---
+
+<div class="rounded-xl border border-line bg-white px-5 py-4">
+  <p class="font-display text-[1.75rem] leading-tight font-medium tracking-tight text-ink tabular-nums">{value}</p>
+  <p class="mt-1.5 text-sm leading-snug text-ink-2" set:html={label} />
+</div>

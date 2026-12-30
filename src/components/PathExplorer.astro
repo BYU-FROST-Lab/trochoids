@@ -1,0 +1,389 @@
+---
+/**
+ * The method as a figure to play with. It solves every type in the browser (src/lib/solver.ts), so
+ * the start, the goal, and the wind can be anything. It starts with the example of Fig. 1.
+ */
+import type { Example } from '../lib/explorer';
+import { aircraft } from '../lib/geometry';
+import { table, type PathType } from '../lib/solver';
+import Icon from './Icon.astro';
+
+/** The type colors of the paper's figures, in the order of Fig. 1. The fastest type turns copper. */
+const types: { name: PathType; color: string }[] = [
+  { name: 'LSL', color: '#0072b2' },
+  { name: 'RSL', color: '#009e73' },
+  { name: 'RLR', color: '#cc79a7' },
+  { name: 'LRL', color: '#3b3b8f' },
+  { name: 'LSR', color: '#56b4e9' },
+  { name: 'RSR', color: '#d9c21a' },
+];
+
+const steps = [
+  {
+    title: 'Six trajectory types',
+    text: 'Left turns (L), right turns (R), and straight segments (S) make six types. The fastest is orange.',
+  },
+  {
+    title: 'Relative to the air',
+    text: 'Seen from the moving air, the turns are parts of circles, and the goal drifts upwind.',
+  },
+  {
+    title: 'Tighter long-path test',
+    text: 'If the goal stays far enough away, no type with three turns can be the fastest. Earlier work asks for four turn radii (4<i>R</i>). We ask for less, depending on the headings.',
+  },
+  {
+    title: 'Classification',
+    text: 'A table from earlier work lists the types that can be the fastest, by the quadrants of the two headings. They are measured from the line to the goal.',
+    table: true,
+  },
+  {
+    title: 'Linear switching inequalities',
+    text: 'If the table leaves more than one type, a linear inequality can decide: on which side of the dashed line is the center of the goal’s circle?',
+  },
+];
+
+const examples: (Example & { label: string })[] = [
+  { label: '1 type left', start: 120, goal: [7.75, 2.75, 240], wind: 0.6 },
+  { label: '2 types left', start: 30, goal: [6.5, 1.5, 270], wind: 0.6 },
+  { label: '6 types left', start: 270, goal: [3, 0.5, 90], wind: 0.6 },
+];
+const quadrants = [1, 2, 3, 4];
+---
+
+<div data-explorer class="rounded-2xl border border-line bg-white p-3 shadow-sm sm:p-5" style={types.map((t) => `--${t.name}:${t.color}`).join(';')}>
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,19.5rem)_minmax(0,1fr)] lg:gap-6">
+    <ol class="order-2 lg:order-1 lg:min-h-[34.5rem]">
+      {
+        steps.map((s, i) => (
+          <li class="border-b border-line first:border-t last:border-b-0 lg:first:border-t-0">
+            <button
+              type="button"
+              data-step={i + 1}
+              id={`step-${i + 1}`}
+              aria-expanded={i === 0 ? 'true' : 'false'}
+              aria-controls={`step-text-${i + 1}`}
+              class="group flex w-full items-baseline gap-2.5 py-3 text-left font-display text-[1.02rem] font-medium text-ink-2 transition-colors hover:text-ink aria-expanded:text-ink"
+            >
+              <span class="w-4 shrink-0 text-ink-3 group-aria-expanded:text-copper-ink">{i + 1}</span>
+              <span class="flex-1">{s.title}</span>
+              <span data-count={i + 1} class="shrink-0 text-sm font-normal text-ink-3 tabular-nums" />
+            </button>
+            <div id={`step-text-${i + 1}`} data-step-text={i + 1} role="region" aria-labelledby={`step-${i + 1}`} class="pb-4 pl-6.5 text-[0.925rem] leading-relaxed text-ink-2" hidden={i > 0}>
+              <p set:html={s.text} />
+              {s.table && (
+                <div data-table class="table" aria-hidden="true">
+                  <span class="across">goal quadrant</span>
+                  <span class="down">start quadrant</span>
+                  {quadrants.map((q) => (
+                    <span class="number" style={`grid-area: 2 / ${q + 2}`}>{q}</span>
+                  ))}
+                  {quadrants.map((row) => (
+                    <>
+                      <span class="number" style={`grid-area: ${row + 2} / 2`}>{row}</span>
+                      {quadrants.map((column) => (
+                        <span class="cell" data-cell={`${row}${column}`} style={`grid-area: ${row + 2} / ${column + 2}`}>
+                          {table[`${row}${column}`].map((t) => (
+                            <i style={`background: var(--${t})`} />
+                          ))}
+                        </span>
+                      ))}
+                    </>
+                  ))}
+                </div>
+              )}
+              <p data-live={i + 1} class="mt-2 font-medium text-ink" />
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+
+    <div class="order-1 min-w-0 lg:order-2">
+      <div class="relative overflow-hidden rounded-xl border border-line bg-white">
+        <svg data-map class="block h-[17rem] w-full select-none sm:h-[25rem] lg:h-[27rem]" role="group" aria-label="Map of the start, the goal, and the paths between them">
+          <path data-part="grid" fill="none" stroke="#edf1f3" stroke-width="1" />
+          <path data-part="wind" fill="#9fb4be" fill-opacity="0.55" />
+          <g data-part="wind-key"><path data-part="wind-arrow" fill="#879aa3" stroke="#879aa3" stroke-width="1.5" /><text class="label muted" style="text-anchor: start">wind</text></g>
+
+          <g data-show="3">
+            <circle data-part="disc" fill="#fbf1ea" stroke="#a9bac3" stroke-width="1.5" stroke-dasharray="6 5" />
+            <path data-part="boundary" fill="#fff" stroke="#273d47" stroke-width="2" stroke-linejoin="round" />
+          </g>
+          <g data-show="4">
+            <path data-part="bearing" fill="none" stroke="#a9bac3" stroke-width="1.5" />
+            <path data-part="wedges" fill="#ccd8dd" fill-opacity="0.7" />
+          </g>
+          <g data-show="5" fill="none">
+            <circle data-part="start-circle" stroke="#a9bac3" stroke-width="1.5" />
+            <circle data-part="goal-circle" stroke="#a9bac3" stroke-width="1.5" />
+            <path data-part="switching-line" stroke="#4f6b78" stroke-width="1.75" stroke-dasharray="7 5" />
+            <path data-part="center-track" stroke="#4f6b78" stroke-width="1.5" stroke-dasharray="1.5 5" stroke-linecap="round" />
+            <path data-part="center-interval" stroke="#273d47" stroke-width="3.5" />
+            <g data-part="centers" stroke="#fff" stroke-width="1.5" />
+          </g>
+          <g data-show="2" fill="none" stroke="#ccd8dd" stroke-width="1.5" data-part="circles" />
+
+          <g data-show="2 3 4" fill="none">
+            <path data-part="track-rest" stroke="#ccd8dd" stroke-width="2" />
+            <path data-part="track" stroke="#4f6b78" stroke-width="2" />
+            <path data-part="drift-arrow" fill="#4f6b78" stroke="none" />
+          </g>
+          <g data-show="3 4" fill="none"><path data-part="checked" stroke="#273d47" stroke-width="4" /></g>
+          <g data-show="3" fill="none">
+            <path data-part="gained" stroke="#fff" stroke-width="8" />
+            <path data-part="gained" stroke="#c66d31" stroke-width="5" />
+            <path data-part="too-close" stroke="#273d47" stroke-width="2.5" stroke-linecap="round" />
+          </g>
+          <g data-show="4"><path data-part="ticks" stroke="#273d47" stroke-width="2" /></g>
+
+          <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+            <g data-show="1">{types.map((t) => <path data-path={t.name} stroke={t.color} stroke-width="1.75" />)}</g>
+            <g data-show="1 2">
+              <path data-part="fastest" stroke="#fff" stroke-width="8" />
+              <path data-part="fastest" stroke="#c66d31" stroke-width="4" />
+            </g>
+          </g>
+
+          <g data-show="2 3 4">
+            <path data-part="goal-heading" fill="#273d47" stroke="#273d47" stroke-width="2.5" stroke-linejoin="round" />
+            <circle data-part="meet" r="6" fill="#fff" stroke="#273d47" stroke-width="2.5" />
+            <text data-part="meet-label" class="label">they meet here</text>
+          </g>
+          <g data-part="dots">{types.map((t) => <circle data-dot={t.name} r="3.5" fill={t.color} />)}</g>
+          <circle data-part="moving-goal" r="6" fill="#fff" stroke="#273d47" stroke-width="2.5" />
+          <path data-part="aircraft" fill="#273d47" stroke="#fff" stroke-width="1.5" d={aircraft} />
+
+          <g data-show="3"><text data-part="ring-label" class="label muted">4<tspan font-style="italic">R</tspan><tspan dx="6">test</tspan></text><text data-part="boundary-label" class="label">our test</text><text data-part="too-close-label" class="label strong">too close</text></g>
+          <g data-show="4" data-part="quadrant-numbers"><text class="label strong bare" /><text class="label strong bare" /></g>
+          <g data-show="5" data-part="side-labels"><text class="label strong" /><text class="label strong" /><text class="label strong" /></g>
+
+          {
+            (['start', 'goal'] as const).map((which) => (
+              <g data-handle={which}>
+                <circle data-halo={`${which}-move`} r="16" />
+                <circle data-halo={`${which}-turn`} r="12" />
+                <path data-arrow={which} fill="#273d47" stroke="#273d47" stroke-width="2.5" stroke-linejoin="round" />
+                {which === 'start' ? (
+                  <circle data-spot={which} r="6" fill="#273d47" stroke="#fff" stroke-width="2" />
+                ) : (
+                  <circle data-spot={which} r="6.5" fill="#fff" stroke="#273d47" stroke-width="3" />
+                )}
+                <text data-name={which} class="label strong">
+                  {which === 'start' ? 'Start' : 'Goal'}
+                </text>
+                <circle data-grab={`${which}-turn`} r="17" tabindex="0" role="button" aria-label={`Heading at the ${which}. The left and right arrow keys turn it.`} />
+                <circle data-grab={`${which}-move`} r="20" tabindex="0" role="button" aria-label={`Position of the ${which}. The arrow keys move it.`} />
+              </g>
+            ))
+          }
+
+          <g data-part="hand" style="opacity: 0" aria-hidden="true">
+            <g data-hand="open" transform="translate(-16 -6)"><Icon name="hand" size={34} class="overflow-visible" /></g>
+            <g data-hand="closed" transform="translate(-16 -13)"><Icon name="hand-grab" size={34} class="overflow-visible" /></g>
+          </g>
+        </svg>
+        <p data-status class="sr-only" aria-live="polite"></p>
+        <p data-hint class="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center transition-opacity duration-500">
+          <span class="inline-flex items-center gap-2 rounded-full border border-line bg-white/95 px-3.5 py-1.5 font-display text-[0.82rem] font-medium text-ink-2 shadow-sm">
+            <Icon name="hand-grab" class="size-4" />
+            Drag the points and arrows
+          </span>
+        </p>
+      </div>
+
+      <ul class="mt-3 grid grid-cols-6 gap-1.5" aria-label="Trajectory types and their arrival times">
+        {
+          types.map((t) => (
+            <li data-type={t.name} style={`--type: var(--${t.name})`} class="type rounded-lg border border-line px-1 py-1.5 text-center">
+              <span class="name block font-display text-[0.85rem] leading-tight font-medium text-ink sm:text-[0.95rem]">{t.name}</span>
+              <span data-time class="block text-[0.7rem] leading-tight text-ink-3 tabular-nums sm:text-xs" />
+            </li>
+          ))
+        }
+      </ul>
+
+      <div class="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <button
+          type="button"
+          data-play
+          class="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-ink px-4 font-display text-sm font-medium text-white transition-opacity hover:opacity-90"
+        >
+          <span data-icon="play"><Icon name="play" class="size-4" /></span>
+          <span data-icon="replay" hidden><Icon name="replay" class="size-4" /></span>
+          <span data-play-label>Play</span>
+        </button>
+        <label class="flex min-w-[11rem] flex-1 items-center gap-3 font-display text-sm text-ink-2">
+          <span class="shrink-0">Wind</span>
+          <input type="range" data-wind min="0" max="95" step="1" value="60" class="min-w-0 flex-1 accent-ink" aria-label="Wind speed, as a share of the airspeed" />
+          <span data-wind-value class="w-[4.2rem] shrink-0 text-right text-ink-3 tabular-nums" />
+        </label>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <span class="mr-1 font-display text-sm text-ink-3">Examples</span>
+        {
+          examples.map((e) => (
+            <button
+              type="button"
+              data-example={JSON.stringify(e)}
+              class="rounded-full border border-line bg-white px-3 py-1 font-display text-[0.8rem] font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
+            >
+              {e.label}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .label {
+    text-anchor: middle;
+    font-family: var(--font-display);
+    font-size: 13px;
+    fill: #273d47;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .label.muted {
+    fill: #687f8a;
+  }
+  .label.strong {
+    font-weight: 500;
+  }
+  .label.bare {
+    stroke: none;
+  }
+  [data-show] {
+    opacity: 0;
+    transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  [data-show].shown {
+    opacity: 1;
+  }
+
+  /* What can be dragged has a soft ring around it, darker under the pointer. */
+  [data-halo] {
+    fill: #4f6b78;
+    fill-opacity: 0.13;
+    transition: fill-opacity 0.15s;
+  }
+  [data-halo].held {
+    fill-opacity: 0.28;
+  }
+  [data-grab] {
+    fill: transparent;
+    cursor: grab;
+    outline: none;
+  }
+  [data-grab].held {
+    cursor: grabbing;
+  }
+  [data-part='hand'] {
+    color: #273d47;
+    pointer-events: none;
+  }
+  [data-part='hand'] :global(path) {
+    fill: #fff;
+  }
+
+  .table {
+    display: grid;
+    grid-template-columns: 0.95rem 1rem repeat(4, 3rem);
+    grid-template-rows: auto auto repeat(4, 1.5rem);
+    width: max-content;
+    margin: 0.7rem 0 0.2rem;
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    line-height: 1.15rem;
+    color: var(--color-ink-3);
+    transition: opacity 0.35s;
+  }
+  .table.unused {
+    opacity: 0.35;
+  }
+  .across {
+    grid-area: 1 / 3 / 2 / 7;
+    text-align: center;
+  }
+  .down {
+    grid-area: 3 / 1 / 7 / 2;
+    writing-mode: vertical-rl;
+    rotate: 180deg;
+    text-align: center;
+  }
+  .number {
+    display: grid;
+    place-items: center;
+  }
+  .number.on {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    margin: 0 -1px -1px 0;
+    border: 1px solid var(--color-line);
+  }
+  .cell i {
+    width: 10px;
+    height: 5px;
+    border-radius: 2px;
+    opacity: 0.4;
+    transition: opacity 0.35s;
+  }
+  .cell.on {
+    position: relative;
+    border-color: var(--color-ink);
+    outline: 1px solid var(--color-ink);
+    background: var(--color-tint);
+  }
+  .cell.on i {
+    height: 7px;
+    opacity: 1;
+  }
+
+  .type {
+    transition:
+      opacity 0.35s,
+      border-color 0.35s,
+      background-color 0.35s;
+  }
+  .type::before {
+    content: '';
+    display: block;
+    width: 1.5rem;
+    height: 3px;
+    margin: 0 auto 0.3rem;
+    border-radius: 2px;
+    background: var(--type);
+  }
+  .type.fastest {
+    border-color: var(--color-copper);
+    background: color-mix(in srgb, var(--color-copper) 8%, white);
+  }
+  .type.fastest .name {
+    color: var(--color-copper-ink);
+  }
+  .type.out {
+    opacity: 0.22;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-show],
+    .type {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { explore } from '../lib/explorer';
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-explorer]')) explore(root);
+</script>
