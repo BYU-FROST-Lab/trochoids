@@ -1,95 +1,98 @@
-cmake_minimum_required(VERSION 3.0.2)
-project(trochoids)
+cmake_minimum_required(VERSION 3.16)
+project(trochoids VERSION 2.0.0 LANGUAGES CXX)
+
+option(TROCHOIDS_BUILD_TESTS "Build the tests, which need GoogleTest" OFF)
 
 ## Compile as C++17
-add_compile_options(-std=c++17)
 set(CMAKE_CXX_STANDARD 17)
 
-set(CMAKE_CXX_FLAGS_RELEASE "-O3")
-
-## Find catkin macros and libraries
-find_package(catkin REQUIRED COMPONENTS)
-
 # set the default build type
-if (NOT CMAKE_BUILD_TYPE)
+if (NOT CMAKE_BUILD_TYPE AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     # By default, use Release mode
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Type of build" FORCE)
 endif()
 
-###################################
-## catkin specific configuration ##
-###################################
+# In a ROS 1 workspace, a build folder from v1 would quietly keep the old library in use
+if (DEFINED CACHE{CATKIN_DEVEL_PREFIX} AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    message(FATAL_ERROR "This build folder is from trochoids v1. Delete the build and devel folders of the "
+                        "workspace first, for example with: catkin clean")
+endif()
 
-catkin_package(
- INCLUDE_DIRS include
- LIBRARIES ${PROJECT_NAME}
-)
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 
 ###########
 ## Build ##
 ###########
-
-## Your package locations should be listed before other locations
-include_directories(
-  ${catkin_INCLUDE_DIRS}
-  include
-)
 
 add_library(${PROJECT_NAME}
   src/trochoids.cpp
   src/trochoid_utils.cpp
   src/DubinsStateSpace.cpp
 )
+add_library(trochoids::trochoids ALIAS ${PROJECT_NAME})
 
-add_dependencies(${PROJECT_NAME} ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
-target_link_libraries(${PROJECT_NAME}
-  ${catkin_LIBRARIES}
+target_include_directories(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
+set_target_properties(${PROJECT_NAME} PROPERTIES
+  POSITION_INDEPENDENT_CODE ON  # so that it can go into a shared library
+  UNITY_BUILD OFF  # two of the files define the same constant
+)
+# GCC on ARM prints a note about an old change in its calling convention, which doesn't matter here
+target_compile_options(${PROJECT_NAME} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-psabi>)
 
 #############
 ## Install ##
 #############
 
 ## Mark libraries for installation
-install(TARGETS ${PROJECT_NAME}
-ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-RUNTIME DESTINATION ${CATKIN_GLOBAL_BIN_DESTINATION}
+install(TARGETS ${PROJECT_NAME} EXPORT trochoidsTargets
+ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
 ## Mark cpp header files for installation
  install(DIRECTORY include/${PROJECT_NAME}/
-   DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
+   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}
    FILES_MATCHING PATTERN "*.h"
-   PATTERN ".svn" EXCLUDE
  )
+
+## What find_package(trochoids) reads. ROS 1 only looks for it in share/trochoids/cmake.
+write_basic_package_version_file(trochoidsConfig-version.cmake COMPATIBILITY SameMajorVersion)
+install(FILES
+  cmake/trochoidsConfig.cmake
+  ${CMAKE_CURRENT_BINARY_DIR}/trochoidsConfig-version.cmake
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/cmake
+)
+install(EXPORT trochoidsTargets
+  NAMESPACE trochoids::
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/cmake
+)
+install(FILES package.xml LICENSE NOTICE-OMPL DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME})
 
 #############
 ## Testing ##
 ############# 
 
 ## Add gtest based cpp test target and link libraries
-if(CATKIN_ENABLE_TESTING)
-  # find_package(roslint)
-  # ## catkin build trochoids --make-args roslint
-  # set(ROSLINT_CPP_OPTS "--filter=-build/include_what_you_use, -runtime/references, -runtime/explicit")
-  # roslint_cpp(src/trochoids.cpp
-  #             src/DubinsStateSpace.cpp
-  #             src/trochoid_utils.cpp
-  #             include/trochoids/trochoids.h 
-  #             include/trochoids/DubinsStateSpace.h
-  #             include/trochoids/trochoid_utils.h)
+if(TROCHOIDS_BUILD_TESTS)
+  enable_testing()
+  find_package(GTest REQUIRED)
 
-  catkin_add_gtest(${PROJECT_NAME}-test test/unit_test_trochoids.cpp
-                                        src/trochoids.cpp
-                                        src/trochoid_utils.cpp
-  )
-  if(TARGET ${PROJECT_NAME}-test)
-    target_link_libraries(${PROJECT_NAME}-test ${PROJECT_NAME} ${catkin_LIBRARIES} )
-  endif()
+  function(add_trochoids_gtest target_name test_source)
+    add_executable(${target_name}
+                   test/test_main.cpp
+                   ${test_source})
+    target_link_libraries(${target_name} ${PROJECT_NAME} GTest::GTest)
+    add_test(NAME ${target_name} COMMAND ${target_name})
+  endfunction()
 
-  find_package(benchmark REQUIRED)
-  add_executable(${PROJECT_NAME}-benchmark test/all_benchmarks.cpp)
-  target_link_libraries(${PROJECT_NAME}-benchmark ${PROJECT_NAME} ${catkin_LIBRARIES} benchmark::benchmark)
-endif(CATKIN_ENABLE_TESTING)
-
+  add_trochoids_gtest(${PROJECT_NAME}-test test/unit_test_trochoids.cpp)
+  add_trochoids_gtest(${PROJECT_NAME}-classification-test test/unit_test_trochoid_classification.cpp)
+  add_trochoids_gtest(${PROJECT_NAME}-known-times-test test/unit_test_known_times.cpp)
+  add_trochoids_gtest(${PROJECT_NAME}-3d-test test/unit_test_trochoids_3d.cpp)
+  add_trochoids_gtest(${PROJECT_NAME}-random-test test/unit_test_randomized.cpp)
+endif(TROCHOIDS_BUILD_TESTS)

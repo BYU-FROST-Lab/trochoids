@@ -3,6 +3,7 @@
 *
 *  Copyright (c) 2010, Rice University
 *  Copyright (c) 2023, AirLab
+*  Copyright (c) 2026, Brigham Young University
 *  All rights reserved.
 *
 *  Redistribution and use in source and binary forms, with or without
@@ -51,20 +52,34 @@ namespace Dubins
         return xm;
     }
 
+    // A turn that rounds to just below a full turn has no length
+    inline double turn_length(double x)
+    {
+        return twopi - x < .5 * DUBINS_EPS ? 0. : x;
+    }
+
+    // 2 - 2*cos(alpha - beta), but exactly zero when alpha == beta.
+    // The usual form rounds there, and a straight line gets two full turns added.
+    inline double heading_gap(double ca, double sa, double cb, double sb)
+    {
+        return (ca - cb) * (ca - cb) + (sa - sb) * (sa - sb);
+    }
+
     DubinsStateSpace::DubinsPath dubinsLSL(double d, double alpha, double beta)
     {
         double ca = cos(alpha), sa = sin(alpha), cb = cos(beta), sb = sin(beta);
-        double tmp = 2. + d * d - 2. * (ca * cb + sa * sb - d * (sa - sb));
+        double tmp = d * d + heading_gap(ca, sa, cb, sb) + 2. * d * (sa - sb);
         if (tmp >= DUBINS_ZERO)
         {
             double theta = atan2(cb - ca, d + sa - sb);
             double t = mod2pi(-alpha + theta);
             double p = sqrt(std::max(tmp, 0.));
             double q = mod2pi(beta - theta);
-            assert(fabs(p * cos(alpha + t) - sa + sb - d) < 2 * DUBINS_EPS);
-            assert(fabs(p * sin(alpha + t) + ca - cb) < 2 * DUBINS_EPS);
+            double tolerance = std::max(2 * DUBINS_EPS, 1e-12 * p);
+            assert(fabs(p * cos(alpha + t) - sa + sb - d) < tolerance);
+            assert(fabs(p * sin(alpha + t) + ca - cb) < tolerance);
             assert(mod2pi(alpha + t + q - beta + .5 * DUBINS_EPS) < DUBINS_EPS);
-            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[0], t, p, q);
+            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[0], turn_length(t), p, turn_length(q));
         }
         return {};
     }
@@ -72,17 +87,18 @@ namespace Dubins
     DubinsStateSpace::DubinsPath dubinsRSR(double d, double alpha, double beta)
     {
         double ca = cos(alpha), sa = sin(alpha), cb = cos(beta), sb = sin(beta);
-        double tmp = 2. + d * d - 2. * (ca * cb + sa * sb - d * (sb - sa));
+        double tmp = d * d + heading_gap(ca, sa, cb, sb) + 2. * d * (sb - sa);
         if (tmp >= DUBINS_ZERO)
         {
             double theta = atan2(ca - cb, d - sa + sb);
             double t = mod2pi(alpha - theta);
             double p = sqrt(std::max(tmp, 0.));
             double q = mod2pi(-beta + theta);
-            assert(fabs(p * cos(alpha - t) + sa - sb - d) < 2* DUBINS_EPS);
-            assert(fabs(p * sin(alpha - t) - ca + cb) < 2 * DUBINS_EPS);
+            double tolerance = std::max(2 * DUBINS_EPS, 1e-12 * p);
+            assert(fabs(p * cos(alpha - t) + sa - sb - d) < tolerance);
+            assert(fabs(p * sin(alpha - t) - ca + cb) < tolerance);
             assert(mod2pi(alpha - t - q - beta + .5 * DUBINS_EPS) < DUBINS_EPS);
-            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[1], t, p, q);
+            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[1], turn_length(t), p, turn_length(q));
         }
         return {};
     }
@@ -90,17 +106,18 @@ namespace Dubins
     DubinsStateSpace::DubinsPath dubinsRSL(double d, double alpha, double beta)
     {
         double ca = cos(alpha), sa = sin(alpha), cb = cos(beta), sb = sin(beta);
-        double tmp = d * d - 2. + 2. * (ca * cb + sa * sb - d * (sa + sb));
+        double tmp = d * d - heading_gap(ca, sa, cb, sb) - 2. * d * (sa + sb);
         if (tmp >= DUBINS_ZERO)
         {
             double p = sqrt(std::max(tmp, 0.));
             double theta = atan2(ca + cb, d - sa - sb) - atan2(2., p);
             double t = mod2pi(alpha - theta);
             double q = mod2pi(beta - theta);
-            assert(fabs(p * cos(alpha - t) - 2. * sin(alpha - t) + sa + sb - d) < 2 * DUBINS_EPS);
-            assert(fabs(p * sin(alpha - t) + 2. * cos(alpha - t) - ca - cb) < 2 * DUBINS_EPS);
+            double tolerance = std::max(2 * DUBINS_EPS, 1e-12 * p);
+            assert(fabs(p * cos(alpha - t) - 2. * sin(alpha - t) + sa + sb - d) < tolerance);
+            assert(fabs(p * sin(alpha - t) + 2. * cos(alpha - t) - ca - cb) < tolerance);
             assert(mod2pi(alpha - t + q - beta + .5 * DUBINS_EPS) < DUBINS_EPS);
-            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[2], t, p, q);
+            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[2], turn_length(t), p, turn_length(q));
         }
         return {};
     }
@@ -108,17 +125,18 @@ namespace Dubins
     DubinsStateSpace::DubinsPath dubinsLSR(double d, double alpha, double beta)
     {
         double ca = cos(alpha), sa = sin(alpha), cb = cos(beta), sb = sin(beta);
-        double tmp = -2. + d * d + 2. * (ca * cb + sa * sb + d * (sa + sb));
+        double tmp = d * d - heading_gap(ca, sa, cb, sb) + 2. * d * (sa + sb);
         if (tmp >= DUBINS_ZERO)
         {
             double p = sqrt(std::max(tmp, 0.));
             double theta = atan2(-ca - cb, d + sa + sb) - atan2(-2., p);
             double t = mod2pi(-alpha + theta);
             double q = mod2pi(-beta + theta);
-            assert(fabs(p * cos(alpha + t) + 2. * sin(alpha + t) - sa - sb - d) < 2 * DUBINS_EPS);
-            assert(fabs(p * sin(alpha + t) - 2. * cos(alpha + t) + ca + cb) < 2 * DUBINS_EPS);
+            double tolerance = std::max(2 * DUBINS_EPS, 1e-12 * p);
+            assert(fabs(p * cos(alpha + t) + 2. * sin(alpha + t) - sa - sb - d) < tolerance);
+            assert(fabs(p * sin(alpha + t) - 2. * cos(alpha + t) + ca + cb) < tolerance);
             assert(mod2pi(alpha + t - q - beta + .5 * DUBINS_EPS) < DUBINS_EPS);
-            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[3], t, p, q);
+            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[3], turn_length(t), p, turn_length(q));
         }
         return {};
     }
@@ -136,7 +154,7 @@ namespace Dubins
             assert(fabs(2. * sin(alpha - t + p) - 2. * sin(alpha - t) - d + sa - sb) < 2 * DUBINS_EPS);
             assert(fabs(-2. * cos(alpha - t + p) + 2. * cos(alpha - t) - ca + cb) < 2 * DUBINS_EPS);
             assert(mod2pi(alpha - t + p - q - beta + .5 * DUBINS_EPS) < DUBINS_EPS);
-            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[4], t, p, q);
+            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[4], turn_length(t), p, turn_length(q));
         }
         return {};
     }
@@ -154,7 +172,7 @@ namespace Dubins
             assert(fabs(-2. * sin(alpha + t - p) + 2. * sin(alpha + t) - d - sa + sb) < 2 * DUBINS_EPS);
             assert(fabs(2. * cos(alpha + t - p) - 2. * cos(alpha + t) + ca - cb) < 2 * DUBINS_EPS);
             assert(mod2pi(alpha + t - p + q - beta + .5 * DUBINS_EPS) < DUBINS_EPS);
-            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[5], t, p, q);
+            return DubinsStateSpace::DubinsPath(DubinsStateSpace::dubinsPathType[5], turn_length(t), p, turn_length(q));
         }
         return {};
     }
@@ -204,14 +222,6 @@ const Dubins::DubinsStateSpace::DubinsPathSegmentType Dubins::DubinsStateSpace::
     {DUBINS_LEFT, DUBINS_STRAIGHT, DUBINS_RIGHT},
     {DUBINS_RIGHT, DUBINS_LEFT, DUBINS_RIGHT},
     {DUBINS_LEFT, DUBINS_RIGHT, DUBINS_LEFT}};
-
-double Dubins::DubinsStateSpace::distance(const DubinsState state1, const DubinsState state2) const
-{
-    if (isSymmetric_)
-        return rho_ * std::min(dubins(state1, state2).length(), dubins(state2, state1).length());
-    return rho_ * dubins(state1, state2).length();
-}
-
 
 Dubins::DubinsStateSpace::DubinsPath Dubins::DubinsStateSpace::dubins(const DubinsState state1,
                                                                               const DubinsState state2) const
@@ -272,7 +282,7 @@ Dubins::DubinsStateSpace::DubinsPath Dubins::DubinsStateSpace::dubins_matrix(con
         {
             return dubinsLSR(d, alpha, beta);
         }
-        // Checking for cells with 2 cases
+        // Checking for cells with 2 or 3 cases
         else if (init_quadrant == 1 && final_quadrant == 2)
         {
             DubinsPath dubinsrsr = dubinsRSR(d, alpha, beta);
@@ -313,13 +323,9 @@ Dubins::DubinsStateSpace::DubinsPath Dubins::DubinsStateSpace::dubins_matrix(con
             {
                 return dubinsrsr;
             }
-            else if (S13 > 0)
-            {
-                return dubinsLSR(d, alpha, beta);
-            }
             else
             {
-                return Dubins::dubins(d, alpha, beta);
+                return dubinsLSR(d, alpha, beta);
             }
         }
         else if (init_quadrant == 2 && final_quadrant == 1)
@@ -493,13 +499,9 @@ Dubins::DubinsStateSpace::DubinsPath Dubins::DubinsStateSpace::dubins_matrix(con
                 {
                     return dubinslsl;
                 }
-                else if (S122 > 0)
-                {
-                    return dubinsrsl;
-                }
                 else
                 {
-                    return Dubins::dubins(d, alpha, beta);
+                    return dubinsrsl;
                 }
             }
             else
@@ -512,13 +514,9 @@ Dubins::DubinsStateSpace::DubinsPath Dubins::DubinsStateSpace::dubins_matrix(con
                 {
                     return dubinsrsr;
                 }
-                else if (S222 > 0)
-                {
-                    return dubinsrsl;
-                }
                 else
                 {
-                    return Dubins::dubins(d, alpha, beta);
+                    return dubinsrsl;
                 }
             }
         }
@@ -537,13 +535,9 @@ Dubins::DubinsStateSpace::DubinsPath Dubins::DubinsStateSpace::dubins_matrix(con
                 {
                     return dubinsrsr;
                 }
-                else if (S133 > 0)
-                {
-                    return dubinslsr;
-                }
                 else
                 {
-                    return Dubins::dubins(d, alpha, beta);
+                    return dubinslsr;
                 }
             }
             else
@@ -556,13 +550,9 @@ Dubins::DubinsStateSpace::DubinsPath Dubins::DubinsStateSpace::dubins_matrix(con
                 {
                     return dubinslsl;
                 }
-                else if (S233 > 0)
-                {
-                    return dubinslsr;
-                }
                 else
                 {
-                    return Dubins::dubins(d, alpha, beta);
+                    return dubinslsr;
                 }
             }
         }

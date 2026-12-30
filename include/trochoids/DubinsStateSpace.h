@@ -3,6 +3,7 @@
 *
 *  Copyright (c) 2010, Rice University
 *  Copyright (c) 2023, AirLab
+*  Copyright (c) 2026, Brigham Young University
 *  All rights reserved.
 *
 *  Redistribution and use in source and binary forms, with or without
@@ -39,7 +40,7 @@
 #define TROCHOIDS_DUBINSSTATESPACE_H
 
 #include <cassert>
-#include <iostream>
+#include <limits>
 #include <math.h>
 #include <vector>
 
@@ -49,18 +50,13 @@ namespace Dubins
 /** \brief An SE(2) state space where distance is measured by the
     length of Dubins curves.
 
-    Note that this Dubins distance is \b not a proper distance metric,
-    so nearest neighbor methods that rely on distance() being a metric
-    (such as ompl::NearestNeighborsGNAT) will not always return the
-    true nearest neighbors or get stuck in an infinite loop.
-
     The notation and solutions in the code are taken from:<br>
     A.M. Shkel and V. Lumelsky, “Classification of the Dubins set,”
     Robotics and Autonomous Systems, 34(4):179-202, 2001.
     DOI: <a href="http://dx.doi.org/10.1016/S0921-8890(00)00127-5">10.1016/S0921-8890(00)00127-5</a>
 
-    The classification scheme described there is not actually used,
-    since it only applies to “long” paths.
+    The classification scheme described there is used by dubins_matrix(),
+    for “long” paths. The condition for those is from Lim et al. (2023).
     */
 class DubinsStateSpace
 {
@@ -105,31 +101,11 @@ public:
         const DubinsPathSegmentType *type_;
         /** Path segment lengths */
         double length_[3];
-        /** Whether the path should be followed "in reverse" */
-        bool reverse_{false};
     };
 
-    DubinsStateSpace(double turningRadius = 1.0, bool isSymmetric = false)
-        : rho_(turningRadius), isSymmetric_(isSymmetric)
+    DubinsStateSpace(double turningRadius = 1.0)
+        : rho_(turningRadius)
     {
-    }
-
-    bool isMetricSpace() const
-    {
-        return false;
-    }
-
-    double distance(const DubinsState state1, const DubinsState state2) const;
-
-
-    bool hasSymmetricDistance() const
-    {
-        return isSymmetric_;
-    }
-
-    bool hasSymmetricInterpolate() const
-    {
-        return isSymmetric_;
     }
 
     /** \brief Return the shortest Dubins path from SE(2) state state1 to SE(2) state state2 */
@@ -140,15 +116,6 @@ public:
 protected:
     /** \brief Turning radius */
     double rho_;
-
-    /** \brief Whether the distance is "symmetrized"
-
-        If true the distance from state s1 to state s2 is the same as the
-        distance from s2 to s1. This is done by taking the \b minimum
-        length of the Dubins curves that connect s1 to s2 and s2 to s1. If
-        isSymmetric_ is true, then the distance no longer satisfies the
-        triangle inequality. */
-    bool isSymmetric_;
 };
 
 int find_quadrant(double angle);

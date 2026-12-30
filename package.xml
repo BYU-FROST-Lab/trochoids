@@ -1,21 +1,26 @@
 <?xml version="1.0"?>
 <package format="2">
   <name>trochoids</name>
-  <version>0.1.0</version>
-  <description>Time-Optimal Path Planning in a Constant Wind for Uncrewed Aerial Vehicles using Dubins Set Classification</description>
+  <version>2.0.0</version>
+  <description>Time-optimal paths in steady wind for vehicles with a minimum turn radius</description>
 
- <maintainer email="bradym@andrew.cmu.edu">Brady Moon</maintainer>
+ <maintainer email="bradygm@byu.edu">Brady Moon</maintainer>
 
-  <license>Clear BSD License</license>
+  <license>BSD-3-Clause-Clear</license>
+  <license>BSD-3-Clause</license>
 
-  <buildtool_depend>catkin</buildtool_depend>
-  <depend>cmake_modules</depend>
-  <build_depend>roslint</build_depend>
+  <url type="website">https://frostlab.byu.edu/trochoids/</url>
+  <url type="repository">https://github.com/BYU-FROST-Lab/trochoids</url>
 
+  <author>Brady Moon</author>
+  <author>Sagar Sachdev</author>
+  <author>Jay Patrikar</author>
+  <author>Oswaldo Ramirez</author>
 
-  <!-- The export tag contains other, unspecified, tags -->
+  <buildtool_depend>cmake</buildtool_depend>
+
+  <!-- A plain CMake package, for ROS 1 and ROS 2 alike -->
   <export>
-    <!-- Other tools can request additional information be placed here -->
-
+    <build_type>cmake</build_type>
   </export>
 </package>
