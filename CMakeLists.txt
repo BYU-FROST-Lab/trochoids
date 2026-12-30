@@ -3,6 +3,7 @@ project(trochoids VERSION 2.0.0 LANGUAGES CXX)
 
 option(TROCHOIDS_BUILD_TESTS "Build the tests, which need GoogleTest" OFF)
 option(TROCHOIDS_BUILD_PYTHON "Build the Python module, which pip install . does" OFF)
+option(TROCHOIDS_BUILD_BENCHMARKS "Build the program behind the paper's numbers" OFF)
 
 ## Compile as C++17
 set(CMAKE_CXX_STANDARD 17)
@@ -109,3 +110,13 @@ if(TROCHOIDS_BUILD_TESTS)
   add_trochoids_gtest(${PROJECT_NAME}-3d-test test/unit_test_trochoids_3d.cpp)
   add_trochoids_gtest(${PROJECT_NAME}-random-test test/unit_test_randomized.cpp)
 endif(TROCHOIDS_BUILD_TESTS)
+
+################
+## Benchmarks ##
+################
+
+if(TROCHOIDS_BUILD_BENCHMARKS)
+  add_executable(paper_benchmarks benchmarks/paper_benchmarks.cpp)
+  target_include_directories(paper_benchmarks PRIVATE test)  # for benchmark_corpus.h
+  target_link_libraries(paper_benchmarks ${PROJECT_NAME})
+endif(TROCHOIDS_BUILD_BENCHMARKS)
