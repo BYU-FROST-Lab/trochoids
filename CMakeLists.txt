@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.16)
 project(trochoids VERSION 2.0.0 LANGUAGES CXX)
 
 option(TROCHOIDS_BUILD_TESTS "Build the tests, which need GoogleTest" OFF)
+option(TROCHOIDS_BUILD_PYTHON "Build the Python module, which pip install . does" OFF)
 
 ## Compile as C++17
 set(CMAKE_CXX_STANDARD 17)
@@ -72,6 +73,18 @@ install(EXPORT trochoidsTargets
   DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/cmake
 )
 install(FILES package.xml LICENSE NOTICE-OMPL DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME})
+
+############
+## Python ##
+############
+
+if(TROCHOIDS_BUILD_PYTHON)
+  set(PYBIND11_FINDPYTHON ON)
+  find_package(pybind11 CONFIG REQUIRED)
+  pybind11_add_module(_trochoids python/bindings.cpp)
+  target_link_libraries(_trochoids PRIVATE ${PROJECT_NAME})
+  install(TARGETS _trochoids COMPONENT python DESTINATION trochoids)
+endif(TROCHOIDS_BUILD_PYTHON)
 
 #############
 ## Testing ##

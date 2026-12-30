@@ -1,0 +1,27 @@
+# pip install . builds the Python module with CMakeLists.txt
+[build-system]
+# numpy is here because without it the build fails next to Ubuntu 20.04's own python3-numpy
+requires = ["scikit-build-core>=0.11", "pybind11>=2.13", "numpy"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "trochoids"
+version = "2.0.0"
+description = "Time-optimal paths in steady wind for vehicles with a minimum turn radius"
+readme = "README.md"
+license = "BSD-3-Clause-Clear AND BSD-3-Clause"
+license-files = ["LICENSE", "NOTICE-OMPL"]
+authors = [{ name = "Brady Moon" }, { name = "Sagar Sachdev" }, { name = "Jay Patrikar" }, { name = "Oswaldo Ramirez" }]
+requires-python = ">=3.8"
+dependencies = ["numpy"]
+
+[project.urls]
+Homepage = "https://frostlab.byu.edu/trochoids/"
+Repository = "https://github.com/BYU-FROST-Lab/trochoids"
+Changelog = "https://github.com/BYU-FROST-Lab/trochoids/blob/main/CHANGELOG.md"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.define.TROCHOIDS_BUILD_PYTHON = true
+install.components = ["python"]  # without the C++ library and headers
+wheel.packages = ["python/trochoids"]
